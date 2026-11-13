@@ -60,6 +60,14 @@
     const l = loaded.get(no);
     if (l) l.resolve();
   };
+  // Single-file build: all chapter data is embedded in the page as window.ICD_PRELOAD.
+  if (window.ICD_PRELOAD) {
+    for (const no in window.ICD_PRELOAD) {
+      const data = window.ICD_PRELOAD[no];
+      for (const k in data) details.set(k, data[k]);
+      loaded.set(no, { promise: Promise.resolve(), resolve() {} });
+    }
+  }
   function loadChapter(no) {
     if (loaded.has(no)) return loaded.get(no).promise;
     let resolve, reject;

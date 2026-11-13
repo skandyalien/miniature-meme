@@ -18,6 +18,12 @@ exclusions, "coded elsewhere" notes and coding notes.
 
 ## Run it
 
+**Easiest:** download `ICD-11-Explorer.html` (one 6.6 MB file with everything inside) and double-click it.
+It works offline in any browser, on a computer or phone, and can be shared as a single file.
+Rebuild it after changing the app with `python3 tools/build_single.py ICD-11-Explorer.html`.
+
+Or use the folder version:
+
 No server or install needed: open `icd11/index.html` in any browser (double-click works, because the
 data ships as plain `.js` files). It can also be served by any static host.
 
