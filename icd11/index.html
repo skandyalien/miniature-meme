@@ -22,27 +22,24 @@
     <button type="button" role="tab" id="tabDsm" aria-selected="false">DSM-5-TR</button>
   </div>
   <div class="search">
-    <input id="q" type="search" placeholder="Search code or text — e.g. 6A20, schizophrenia, panic, 6C40.2" autocomplete="off" spellcheck="false" aria-label="Search">
+    <input id="q" type="search" placeholder="Search — e.g. 6A20, schizophrenia, OCD, depression, alcohol" autocomplete="off" spellcheck="false" aria-label="Search">
     <kbd>/</kbd>
   </div>
-  <div class="opts icd-only">
-    <label><input type="checkbox" id="fulltext"> Search descriptions too</label>
-    <label><input type="checkbox" id="onlyCh6"> Chapter 06 only</label>
-  </div>
-  <button class="theme-btn" id="themeBtn" type="button" aria-label="Change colour theme"><span id="themeIcon">◐</span> <span id="themeLabel">Auto</span></button>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="Change colour theme"><span id="themeIcon"></span> <span id="themeLabel">Auto</span></button>
   <div class="chips icd-only" id="chips"></div>
 </header>
 <div class="panes">
   <nav class="rail" id="rail" aria-label="Code list">
     <div class="rail-brand">BY SKÆNDY</div>
     <div class="rail-head"><span id="railTitle">All chapters</span><button type="button" id="collapseBtn">Collapse all</button></div>
-    <div class="list" id="list"><div class="loading">Loading 37,000+ ICD-11 entries…</div></div>
+    <div class="list" id="list"><div class="loading">Loading…</div></div>
   </nav>
   <div class="scrim" id="scrim" hidden></div>
   <main class="main" id="main"><div class="sheet" id="sheet"><div class="loading">Loading…</div></div></main>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="data/index.js"></script>
+<script src="data/psych.js"></script>
+<script src="search.js"></script>
 <script src="data/dsm.js"></script>
 <script src="dsm.js"></script>
 <script src="app.js"></script>

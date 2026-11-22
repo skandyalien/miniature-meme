@@ -18,23 +18,16 @@ def read(*p):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "ICD-11-Explorer.html")
     html = read("index.html")
-    data_dir = os.path.join(HERE, "data")
-    chapters = sorted(f for f in os.listdir(data_dir) if f.startswith("ch-") and f.endswith(".js"))
-    preload = ["window.ICD_PRELOAD={};", "function ICD_LOAD_CHAPTER(n,d){window.ICD_PRELOAD[n]=d;}"]
-    for f in chapters:
-        preload.append(read("data", f).strip())
     # "</script" inside JSON strings would end the inline script early; escape it.
     safe = lambda s: s.replace("</script", "<\\/script")
     html = html.replace('<link rel="stylesheet" href="styles.css">', "<style>\n" + read("styles.css") + "</style>")
-    html = html.replace('<script src="data/index.js"></script>',
-                        "<script>\n" + safe(read("data", "index.js")) + "</script>\n<script>\n" + safe("\n".join(preload)) + "\n</script>")
-    # Inline every other local script (DSM data, app, glass effect); CDN scripts stay as links.
+    # Inline every local script (psychiatry data, DSM data, app, glass effect); CDN scripts stay as links.
     html = re.sub(r'<script src="((?!https?:)[^"]+)"></script>',
                   lambda m: "<script>\n" + safe(read(*m.group(1).split("/"))) + "</script>", html)
     assert not re.search(r'<script src="(?!https?:)', html)
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    print(f"wrote {out} ({os.path.getsize(out) / 1e6:.1f} MB, {len(chapters)} chapters embedded)")
+    print(f"wrote {out} ({os.path.getsize(out) / 1e6:.2f} MB)")
 
 
 if __name__ == "__main__":

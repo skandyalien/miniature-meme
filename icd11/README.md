@@ -1,8 +1,10 @@
 # ICD-11 Explorer
 
-A fast, offline-capable browser for the complete **WHO ICD-11 MMS (release 2026-01)**: all 28 chapters,
-37,052 entries (chapters, blocks and coded categories), with WHO's descriptions, inclusions,
-exclusions, "coded elsewhere" notes and coding notes.
+A fast, offline-capable psychiatry reference: **WHO ICD-11 Chapter 06 (Mental, behavioural or
+neurodevelopmental disorders, release 2026-01)** with WHO's descriptions, inclusions, exclusions and
+coding notes, plus a **DSM-5-TR** tab. Entries in other ICD-11 chapters that Chapter 06 or the DSM tab
+links to (sleep-wake disorders, gender incongruence, suicidal behaviour, tic disorders and so on) are
+included so every link works.
 
 By **SKÆNDY**.
 
@@ -15,10 +17,11 @@ By **SKÆNDY**.
   (falls back to a static gradient offline or without WebGL).
 
 - **Clickable code tree on the left**: every chapter → block → category → subcategory, expandable.
-- **Search** by code (`6A20`, `6C40.3`, `6A7`) or by title words (`panic`, `bipolar type II`).
-  Tick **Search descriptions too** to search inside definitions, inclusions and notes as well.
-- **Chapter 06 only** filter and quick links for psychosis, mood, anxiety, substance use,
-  personality and neurocognitive disorders.
+- **Search** by code (`6A20`, `F43.10`, `6A7`), by words, by abbreviations (`OCD`, `GAD`, `PTSD`, `BPD`,
+  `MDD`) and by everyday terms (`depression`, `suicide`, `smoking`, `marijuana`). UK/US spellings and word
+  forms (`schizophrenic`, `anorexic`, `obsession`) are matched too. Descriptions are searched as well.
+- **Quick links** to every major section of Chapter 06, previous/next buttons on each entry, and
+  "DSM-5-TR equivalent" links on ICD-11 pages.
 - Codes cited in exclusions / coded-elsewhere lists are links; code ranges jump to their block.
 - Breadcrumbs, subcategory lists, copy-code buttons, and a link to each entry in the official WHO browser.
 - Works on phones (the code list becomes a slide-out drawer) and in light or dark mode.
@@ -26,7 +29,7 @@ By **SKÆNDY**.
 
 ## Run it
 
-**Easiest:** download `ICD-11-Explorer.html` (one 6.6 MB file with everything inside) and double-click it.
+**Easiest:** download `ICD-11-Explorer.html` (one file under 1 MB with everything inside) and double-click it.
 It works offline in any browser, on a computer or phone, and can be shared as a single file.
 Rebuild it after changing the app with `python3 tools/build_single.py ICD-11-Explorer.html`.
 
@@ -40,10 +43,10 @@ data ships as plain `.js` files). It can also be served by any static host.
 1. From the release files listed at <https://icd.who.int/browse/latestrelease/mms/en> download
    `SimpleTabulation-ICD-11-MMS-en.zip` and `print-ICD-11-MMS-en.zip`, and unzip both.
 2. `pdftotext -layout ICD-11-MMS-en.pdf mms.txt`
-3. `python3 tools/build_data.py SimpleTabulation-ICD-11-MMS-en.txt mms.txt data 2026-01`
-
-The script takes codes, titles and hierarchy from the simple tabulation and matches each entry's text
-from the print edition (37,051 of 37,052 entries matched for 2026-01).
+3. `python3 tools/build_data.py SimpleTabulation-ICD-11-MMS-en.txt mms.txt full_data 2026-01`
+   (all 37,052 entries, one file per chapter)
+4. `python3 tools/make_psych.py full_data data/dsm.js data/psych.js` (Chapter 06 plus linked entries)
+5. `python3 tools/build_single.py ICD-11-Explorer.html`
 
 ## Scope and licence
 

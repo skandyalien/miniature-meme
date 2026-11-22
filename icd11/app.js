@@ -111,8 +111,6 @@
   const expanded = new Set();
   const rowEls = new Map();
   const list = $("list");
-  const onlyCh6 = $("onlyCh6");
-  const fulltext = $("fulltext");
   const q = $("q");
 
   /* ---------- tree ---------- */
@@ -127,8 +125,9 @@
       (has && open ? '<div class="kids">' + kids.get(r[K]).map((c) => rowHtml(c, depth + 1)).join("") + "</div>" : "") + "</div>";
   }
   function renderTree() {
-    const top = onlyCh6.checked ? roots.filter((i) => rows[i][CH] === "06") : roots;
-    $("railTitle").textContent = onlyCh6.checked ? "Chapter 06 · Mental" : "All chapters";
+    // Psychiatry only: the sections of Chapter 06 are the top level of the list.
+    const top = kids.get("CH06") || [];
+    $("railTitle").textContent = "Chapter 06 · " + top.length + " sections";
     list.innerHTML = '<div role="tree">' + top.map((i) => rowHtml(i, 0)).join("") + "</div>";
     indexRows();
     const sel = current && rowEls.get(current);
@@ -143,7 +142,7 @@
     const open = force !== undefined ? force : !expanded.has(key);
     if (open) expanded.add(key); else expanded.delete(key);
     if (!node || !kids.has(key)) return;
-    const depth = (ancestors(key).length - (onlyCh6.checked ? 0 : 0));
+    const depth = Math.max(0, ancestors(key).length - 1);
     const old = node.querySelector(":scope > .kids");
     if (old) old.remove();
     const row = node.firstElementChild;
@@ -158,7 +157,7 @@
     if (searching()) return;
     const chain = ancestors(key);
     let needRender = false;
-    for (const a of chain) if (!expanded.has(a)) { expanded.add(a); needRender = true; }
+    for (const a of chain) if (a !== "CH06" && !expanded.has(a)) { expanded.add(a); needRender = true; }
     if (needRender || !rowEls.get(key)) renderTree();
     list.querySelectorAll(".row.sel").forEach((e) => e.classList.remove("sel"));
     const el = rowEls.get(key);
@@ -176,68 +175,61 @@
     closeDrawer();
   });
 
-  /* ---------- search ---------- */
-  let hay = null, hayFull = null;
+  /* ---------- search (shared engine in search.js) ---------- */
+  const SR = window.SEARCH;
+  let hayT = null, hayD = null;
   const searching = () => q.value.trim().length > 0;
+  const detailText = (k) => { const d = details.get(k); return d ? [].concat(d.d || [], d.n || [], d.a || [], d.i || [], d.cn || []).join(" ") : ""; };
   function buildHay() {
-    if (!hay) hay = rows.map((r) => (r[CODE] + " " + r[TITLE]).toLowerCase());
+    if (hayT) return;
+    hayT = rows.map((r) => SR.prep(r[CODE] + " " + r[TITLE]));
+    hayD = rows.map((r) => SR.prep(detailText(r[K])));
   }
-  function buildHayFull() {
-    hayFull = rows.map((r) => {
-      const d = details.get(r[K]);
-      if (!d) return "";
-      return [].concat(d.d || [], d.n || [], d.a || [], d.i || [], d.cn || []).join(" ").toLowerCase();
-    });
-  }
-  function snippet(i, tokens) {
-    const d = details.get(rows[i][K]);
-    if (!d) return "";
-    const txt = [].concat(d.d || [], d.n || [], d.a || [], d.i || [], d.cn || []).join(" ");
-    const lo = txt.toLowerCase();
+  function snippet(i, words) {
+    const txt = detailText(rows[i][K]);
+    const lo = SR.norm(txt);
     let at = -1;
-    for (const t of tokens) { at = lo.indexOf(t); if (at >= 0) break; }
-    if (at < 0) return "";
-    const s = Math.max(0, at - 60);
-    return (s > 0 ? "…" : "") + txt.slice(s, at + 110) + "…";
+    for (const w of words) { at = lo.indexOf(w); if (at >= 0) break; }
+    if (at < 0) return txt.slice(0, 140) + "…";
+    const s0 = Math.max(0, at - 60);
+    return (s0 > 0 ? "…" : "") + txt.slice(s0, at + 110) + "…";
   }
   function runSearch() {
     const raw = q.value.trim();
     if (!raw) { renderTree(); return; }
     buildHay();
-    const ql = raw.toLowerCase();
-    const tokens = ql.split(/\s+/).filter(Boolean);
-    const codeQ = ql.replace(/\s+/g, "");
-    const useFull = fulltext.checked && hayFull;
-    const ch6 = onlyCh6.checked;
+    const groups = SR.parse(raw);
+    const words = SR.marks(groups);
+    const codeQ = raw.toLowerCase().replace(/\s+/g, "");
+    const titleQ = SR.norm(raw);
     const hits = [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
-      if (ch6 && r[CH] !== "06") continue;
+      if (r[KIND] === "h") continue;
       const code = r[CODE].toLowerCase();
-      const h = hay[i];
       let score = -1;
       if (code && code === codeQ) score = 0;
       else if (code && codeQ.length >= 2 && code.startsWith(codeQ)) score = 1;
-      else if (h.indexOf(ql) >= 0) score = r[TITLE].toLowerCase().startsWith(ql) ? 2 : 3;
-      else if (tokens.every((t) => h.indexOf(t) >= 0)) score = 4;
-      else if (useFull && hayFull[i] && tokens.every((t) => hayFull[i].indexOf(t) >= 0 || h.indexOf(t) >= 0)) score = 5;
-      if (score >= 0) hits.push([score, i]);
+      else if (SR.matches(hayT[i], groups)) score = hayT[i].n.indexOf(titleQ) >= 0 ? 2 : 3;
+      else if (SR.matches({ n: hayT[i].n + " " + hayD[i].n, c: hayT[i].c + hayD[i].c }, groups)) score = 5;
+      if (score >= 0) hits.push([score + (r[CH] === "06" ? 0 : 0.5), i]);
     }
-    hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const LIMIT = 500;
+    // Within title matches, main categories (shorter titles) come before their many sub-codes.
+    const tl = (i) => rows[i][TITLE].length;
+    hits.sort((a, b) => a[0] - b[0] || (a[0] >= 2 && a[0] < 5 ? tl(a[1]) - tl(b[1]) : 0) || a[1] - b[1]);
+    const LIMIT = 400;
     const shown = hits.slice(0, LIMIT);
     $("railTitle").textContent = hits.length.toLocaleString() + " result" + (hits.length === 1 ? "" : "s") + (hits.length > LIMIT ? " · first " + LIMIT : "");
     if (!hits.length) {
-      list.innerHTML = '<div class="empty">No codes match “' + esc(raw) + "”." +
-        (fulltext.checked ? "" : " Tick <b>Search descriptions too</b> to look inside definitions, inclusions and coding notes.") + "</div>";
+      list.innerHTML = '<div class="empty">Nothing matches “' + esc(raw) + '”. Try a shorter word, a code such as <b>6A7</b>, or check the DSM-5-TR tab.</div>';
       return;
     }
-    list.innerHTML = '<div class="res">' + shown.map(([s, i]) => {
+    list.innerHTML = '<div class="res">' + shown.map(([s0, i]) => {
       const r = rows[i];
       const parent = r[PARENT] && byKey.has(r[PARENT]) ? rows[byKey.get(r[PARENT])] : null;
-      const ctx = s === 5 ? highlight(snippet(i, tokens), tokens) : parent ? esc((parent[CODE] ? parent[CODE] + " · " : "") + parent[TITLE]) : "";
+      const ctx = s0 >= 5 ? highlight(snippet(i, words), words) : parent ? esc((parent[CODE] ? parent[CODE] + " · " : "") + parent[TITLE]) : "";
       return '<div class="node" data-k="' + esc(r[K]) + '"><div class="row k-' + r[KIND] + (current === r[K] ? " sel" : "") + '">' +
-        '<span class="code">' + esc(codeLabel(r)) + '</span><span class="t">' + highlight(r[TITLE], tokens) + "</span>" +
+        '<span class="code">' + esc(codeLabel(r)) + '</span><span class="t">' + highlight(r[TITLE], words) + "</span>" +
         (ctx ? '<span class="ctx">' + ctx + "</span>" : "") + "</div></div>";
     }).join("") + "</div>";
     indexRows();
@@ -262,14 +254,6 @@
       if (first) { go(first.dataset.k); closeDrawer(); }
     }
   });
-  fulltext.addEventListener("change", () => {
-    store("icd11.fulltext", fulltext.checked);
-    if (fulltext.checked && !hayFull) {
-      $("railTitle").textContent = "Loading all descriptions…";
-      loadAll().then(() => { buildHayFull(); runSearch(); }).catch(() => { $("railTitle").textContent = "Could not load descriptions"; });
-    } else runSearch();
-  });
-  onlyCh6.addEventListener("change", () => { store("icd11.ch6", onlyCh6.checked); searching() ? runSearch() : renderTree(); });
   $("collapseBtn").addEventListener("click", () => {
     if (searching()) { q.value = ""; }
     if (isDsm()) { window.DSM.collapseAll(); return; }
@@ -322,7 +306,9 @@
       list_(d.x, "x", "Exclusions") +
       list_(d.ce, "ce", "Coded elsewhere") +
       paras(d.cn, "cn", "Coding note") +
+      dsmLinks(key) +
       (childRows ? '<section><h3>' + (r[KIND] === "c" ? "Subcategories" : "Contains") + " (" + kids.get(key).length + ')</h3><ul class="children">' + childRows + "</ul></section>" : "") +
+      pager(key) +
       '<div class="meta"><div>ICD-11 MMS release ' + esc(IX.release) + " · Chapter " + esc(r[CH]) + "</div>" +
       "<div>URI: <code>" + esc(uri) + "</code></div></div>" +
       '<p class="foot">Text reproduced unmodified from the WHO ICD-11 MMS tabular list (© World Health Organization, CC BY-ND 3.0 IGO). Not endorsed by WHO. ' +
@@ -334,6 +320,33 @@
     };
     const cb = $("copyBtn"); if (cb) cb.onclick = () => copy(r[CODE], cb);
     const cf = $("copyFullBtn"); cf.onclick = () => copy((r[CODE] ? r[CODE] + " " : "") + r[TITLE], cf);
+  }
+  // DSM-5-TR diagnoses mapped to this entry (or, failing that, to its nearest parent).
+  function dsmLinks(key) {
+    const map = window.DSM && window.DSM.byIcd;
+    if (!map) return "";
+    let k = key, found = map.get(k), viaParent = false;
+    while (!found && k) {
+      const i = byKey.get(k);
+      k = i === undefined ? "" : rows[i][PARENT];
+      if (k && k !== "CH06") { found = map.get(k); viaParent = !!found; } else k = "";
+    }
+    if (!found || !found.length) return "";
+    return '<section class="sec-dsm"><h3>DSM-5-TR equivalent' + (viaParent ? " (via parent category)" : "") + '</h3><ul class="children">' +
+      found.map((it) => '<li><a href="#' + it.id + '"><span class="code">' + esc(window.DSM.code(it)) + '</span><span class="t">' + esc(it.n) + "</span></a></li>").join("") +
+      "</ul></section>";
+  }
+  function pager(key) {
+    const i = byKey.get(key);
+    const parent = rows[i][PARENT];
+    const sibs = kids.get(parent) || [];
+    const at = sibs.indexOf(i);
+    if (at < 0) return "";
+    const lab = (j) => esc((rows[j][CODE] ? rows[j][CODE] + " " : "") + rows[j][TITLE]);
+    const prev = sibs[at - 1], next = sibs[at + 1];
+    if (prev === undefined && next === undefined) return "";
+    return '<nav class="pager">' + (prev !== undefined ? '<a class="btn" href="#' + toHash(rows[prev][K]) + '">← ' + lab(prev) + "</a>" : "<span></span>") +
+      (next !== undefined ? '<a class="btn" href="#' + toHash(rows[next][K]) + '">' + lab(next) + " →</a>" : "") + "</nav>";
   }
   function fallbackCopy(txt, done) {
     const ta = document.createElement("textarea");
@@ -374,8 +387,8 @@
 
   /* ---------- tabs ---------- */
   const PLACEHOLDER = {
-    icd: "Search code or text — e.g. 6A20, schizophrenia, panic, 6C40.2",
-    dsm: "Search DSM-5-TR — e.g. F43.10, bipolar, anorexia, PTSD"
+    icd: "Search — e.g. 6A20, schizophrenia, OCD, depression, alcohol",
+    dsm: "Search DSM-5-TR — e.g. F43.10, PTSD, ADHD, depression"
   };
   function setTab(t) {
     if (tab === t) return;
@@ -400,7 +413,7 @@
 
   /* ---------- theme: auto / light / dark ---------- */
   const THEMES = ["auto", "light", "dark"];
-  const THEME_UI = { auto: ["◐", "Auto"], light: ["☀", "Light"], dark: ["☾", "Dark"] };
+  const THEME_UI = { auto: ["", "Auto"], light: ["☀", "Light"], dark: ["☾", "Dark"] };
   function applyTheme(t) {
     if (t === "auto") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = t;
@@ -432,24 +445,28 @@
     for (let i = 0; i < rows.length; i++) if (rows[i][CH] === "06" && rows[i][TITLE] === title) return rows[i][K];
     return null;
   }
-  const quick = [["CH06", "Ch 06", "Mental"], [findBlock("Schizophrenia or other primary psychotic disorders"), "", "Psychosis"],
+  const quick = [["CH06", "", "⌂ Overview"],
+    [findBlock("Neurodevelopmental disorders"), "", "Neurodevelopmental"],
+    [findBlock("Schizophrenia or other primary psychotic disorders"), "", "Psychosis"],
     [findBlock("Mood disorders"), "", "Mood"], [findBlock("Anxiety or fear-related disorders"), "", "Anxiety"],
+    [findBlock("Obsessive-compulsive or related disorders"), "", "OCD"],
+    [findBlock("Disorders specifically associated with stress"), "", "Stress & trauma"],
+    [findBlock("Feeding or eating disorders"), "", "Eating"],
     [findBlock("Disorders due to substance use or addictive behaviours"), "", "Substance"],
-    [findBlock("Personality disorders and related traits"), "", "Personality"], [findBlock("Neurocognitive disorders"), "", "Neurocognitive"]];
+    [findBlock("Personality disorders and related traits"), "", "Personality"],
+    [findBlock("Neurocognitive disorders"), "", "Neurocognitive"]];
   $("chips").innerHTML = quick.filter((x) => x[0]).map(([k, b, t]) => '<button class="chip" type="button" data-k="' + esc(k) + '">' + (b ? "<b>" + b + "</b>" : "") + t + "</button>").join("");
   $("chips").addEventListener("click", (e) => {
     const c = e.target.closest(".chip"); if (!c) return;
     if (searching()) { q.value = ""; }
-    expanded.add(c.dataset.k); go(c.dataset.k); renderTree();
+    if (c.dataset.k !== "CH06") expanded.add(c.dataset.k);
+    go(c.dataset.k); renderTree();
   });
 
   window.ICDX = { rows, byKey, details, loadChapter, linkify, esc, codeLabel, toHash, closeDrawer, openDrawer, release: IX.release };
 
   /* ---------- boot ---------- */
   $("rel").textContent = "MMS " + IX.release;
-  onlyCh6.checked = !!store("icd11.ch6");
-  expanded.add("CH06");
   renderTree();
   fromLocation();
-  if (store("icd11.fulltext")) { fulltext.checked = true; fulltext.dispatchEvent(new Event("change")); }
 })();

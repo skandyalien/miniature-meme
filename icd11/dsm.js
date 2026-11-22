@@ -15,7 +15,11 @@
       let id = "dsm-" + it.n.toLowerCase().replace(/\(icd-11[^)]*\)\s*/g, "icd11-").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       if (byId.has(id)) id += "-" + (ci + 1);
       const rec = Object.assign({ id, ci, ch: ch.ch }, it);
-      rec.hay = (it.n + " " + it.c.map((c) => c.join(" ")).join(" ") + " " + (it.v || "") + " " + ch.ch).toLowerCase();
+      const SR = window.SEARCH;
+      rec.hName = SR.prep(it.n);
+      rec.hCode = SR.prep(it.c.map((c) => c[1]).join(" "));
+      rec.hIcd = SR.prep("");
+      rec.hAll = SR.prep(it.n + " " + it.c.map((c) => c.join(" ")).join(" ") + " " + (it.v || "") + " " + ch.ch);
       items.push(rec);
       byId.set(id, rec);
     });
@@ -46,13 +50,27 @@
   function renderRail() {
     const L = list();
     if (!L) return;
-    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (tokens.length) {
-      const hits = items.filter((it) => tokens.every((t) => it.hay.indexOf(t) >= 0));
+    const SR = window.SEARCH;
+    const groups = query ? SR.parse(query) : [];
+    const tokens = SR.marks(groups);
+    if (groups.length) {
+      addIcdTitles();
+      const codeQ = query.toLowerCase().replace(/\s+/g, "");
+      const scored = [];
+      for (const it of items) {
+        let sc = -1;
+        if (it.c.some((c) => c[1].toLowerCase().split(/[\s/]+/).some((x) => x && x.startsWith(codeQ)))) sc = 0;
+        else if (SR.matches(it.hName, groups)) sc = 1;
+        else if (SR.matches(it.hIcd, groups)) sc = 2;
+        else if (SR.matches(it.hAll, groups)) sc = 3;
+        if (sc >= 0) scored.push([sc, it]);
+      }
+      scored.sort((a, b) => a[0] - b[0]);
+      const hits = scored.map((x) => x[1]);
       $("railTitle").textContent = hits.length + " result" + (hits.length === 1 ? "" : "s");
       L.innerHTML = hits.length
         ? '<div class="res">' + hits.map((it) => itemRow(it, 0, tokens, it.ch)).join("") + "</div>"
-        : '<div class="empty">No DSM-5-TR diagnosis matches “' + esc(query) + "”.</div>";
+        : '<div class="empty">No DSM-5-TR diagnosis matches “' + esc(query) + '”. Try a shorter word or a code such as <b>F32</b>.</div>';
       return;
     }
     $("railTitle").textContent = "DSM-5-TR · " + chapters.length + " chapters";
@@ -78,6 +96,20 @@
     }
     if (node.dataset.dsm) { navigate(node.dataset.dsm); X().closeDrawer(); }
   });
+
+  // Also search the titles of the linked ICD-11 entries (e.g. "bodily distress" finds somatic symptom disorder).
+  let icdAdded = false;
+  function addIcdTitles() {
+    if (icdAdded || !X()) return;
+    icdAdded = true;
+    const x = X();
+    for (const it of items) {
+      it.hIcd = window.SEARCH.prep(it.icd.map((k) => { const i = x.byKey.get(k); return i === undefined ? "" : x.rows[i][2]; }).join(" "));
+    }
+  }
+  // ICD-11 key -> DSM items, for the "DSM-5-TR equivalent" links on ICD-11 pages.
+  const byIcd = new Map();
+  for (const it of items) for (const k of it.icd) { if (!byIcd.has(k)) byIcd.set(k, []); byIcd.get(k).push(it); }
 
   function navigate(id) {
     if (location.hash !== "#" + id) location.hash = id;
@@ -177,6 +209,8 @@
     enter() { const n = list().querySelector("[data-dsm]"); if (n) navigate(n.dataset.dsm); },
     collapseAll() { query = ""; openCh.clear(); renderRail(); },
     last() { try { return localStorage.getItem("icd11.dsmLast"); } catch (e) { return null; } },
-    count: items.length
+    count: items.length,
+    byIcd,
+    code: (it) => primaryCode(it)
   };
 })();

@@ -205,7 +205,6 @@ a.ref:hover { border-bottom-style: solid; }
   .children li a { grid-template-columns: 68px 1fr; }
   .sheet { margin: 12px 10px 24px; border-radius: 22px; }
   .rail-brand { display: block; }
-  .theme-btn #themeLabel { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .rail { transition: none; } }
 
@@ -276,3 +275,15 @@ table.codes td.code { white-space: nowrap; font-size: 13px; }
 .pager { display: flex; justify-content: space-between; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
 .pager .btn { max-width: 100%; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .glass-bg canvas { transition: none; } }
+
+/* ---------- easier navigation ---------- */
+.chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding-bottom: 2px; flex: 1 1 100%; }
+.chips::-webkit-scrollbar { display: none; }
+.sec-dsm h3 { color: var(--accent); }
+.sec-dsm .children li a { background: var(--accent-soft); }
+@media (max-width: 820px) {
+  .brand .rel { display: none; }
+  .topbar { gap: 8px 10px; }
+  .search { flex-basis: 100%; order: 5; }
+  .chips { order: 6; }
+}
