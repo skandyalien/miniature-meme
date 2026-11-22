@@ -106,6 +106,8 @@
 
   /* ---------- state ---------- */
   let current = null;
+  let tab = "icd";
+  const isDsm = () => tab === "dsm";
   const expanded = new Set();
   const rowEls = new Map();
   const list = $("list");
@@ -163,6 +165,7 @@
     if (el) { el.classList.add("sel"); el.scrollIntoView({ block: "nearest" }); }
   }
   list.addEventListener("click", (ev) => {
+    if (isDsm()) return;
     const row = ev.target.closest(".row");
     if (!row) return;
     const key = row.parentElement.dataset.k;
@@ -241,8 +244,17 @@
     list.scrollTop = 0;
   }
   let timer = null;
-  q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(runSearch, 120); if (searching()) openDrawer(); });
+  q.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => (isDsm() ? window.DSM.search(q.value) : runSearch()), 120);
+    if (searching()) openDrawer();
+  });
   q.addEventListener("keydown", (e) => {
+    if (isDsm()) {
+      if (e.key === "Escape") { q.value = ""; window.DSM.search(""); }
+      if (e.key === "Enter") { clearTimeout(timer); window.DSM.search(q.value); window.DSM.enter(); closeDrawer(); }
+      return;
+    }
     if (e.key === "Escape") { q.value = ""; runSearch(); if (current) reveal(current); }
     if (e.key === "Enter") {
       clearTimeout(timer); runSearch();
@@ -260,6 +272,7 @@
   onlyCh6.addEventListener("change", () => { store("icd11.ch6", onlyCh6.checked); searching() ? runSearch() : renderTree(); });
   $("collapseBtn").addEventListener("click", () => {
     if (searching()) { q.value = ""; }
+    if (isDsm()) { window.DSM.collapseAll(); return; }
     expanded.clear(); renderTree();
   });
   document.addEventListener("keydown", (e) => {
@@ -349,9 +362,60 @@
   }
   function fromLocation() {
     const h = decodeURIComponent(location.hash.slice(1));
+    if (/^dsm(-|$)/.test(h) && window.DSM) {
+      setTab("dsm");
+      window.DSM.open(h, true);
+      return;
+    }
+    setTab("icd");
     const key = h ? fromHash(h) : "";
-    go(byKey.has(key) ? key : "CH06", true);
+    go(byKey.has(key) ? key : current || "CH06", true);
   }
+
+  /* ---------- tabs ---------- */
+  const PLACEHOLDER = {
+    icd: "Search code or text — e.g. 6A20, schizophrenia, panic, 6C40.2",
+    dsm: "Search DSM-5-TR — e.g. F43.10, bipolar, anorexia, PTSD"
+  };
+  function setTab(t) {
+    if (tab === t) return;
+    tab = t;
+    document.body.dataset.tab = t;
+    $("tabIcd").setAttribute("aria-selected", t === "icd");
+    $("tabDsm").setAttribute("aria-selected", t === "dsm");
+    q.value = "";
+    q.placeholder = PLACEHOLDER[t];
+    $("rel").textContent = t === "dsm" ? "DSM-5-TR · ICD-10-CM codes" : "MMS " + IX.release;
+    if (t === "dsm") window.DSM.renderRail();
+    else renderTree();
+  }
+  $("tabIcd").addEventListener("click", () => {
+    const target = "#" + toHash(current || "CH06");
+    if (location.hash !== target) location.hash = target; else fromLocation();
+  });
+  $("tabDsm").addEventListener("click", () => {
+    const target = "#" + (window.DSM.last() || "dsm");
+    if (location.hash !== target) location.hash = target; else fromLocation();
+  });
+
+  /* ---------- theme: auto / light / dark ---------- */
+  const THEMES = ["auto", "light", "dark"];
+  const THEME_UI = { auto: ["◐", "Auto"], light: ["☀", "Light"], dark: ["☾", "Dark"] };
+  function applyTheme(t) {
+    if (t === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
+    $("themeIcon").textContent = THEME_UI[t][0];
+    $("themeLabel").textContent = THEME_UI[t][1];
+    window.dispatchEvent(new Event("themechange"));
+  }
+  let theme = store("icd11.theme");
+  if (!THEMES.includes(theme)) theme = "auto";
+  applyTheme(theme);
+  $("themeBtn").addEventListener("click", () => {
+    theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+    store("icd11.theme", theme);
+    applyTheme(theme);
+  });
   window.addEventListener("hashchange", fromLocation);
   window.addEventListener("popstate", fromLocation);
 
@@ -378,6 +442,8 @@
     if (searching()) { q.value = ""; }
     expanded.add(c.dataset.k); go(c.dataset.k); renderTree();
   });
+
+  window.ICDX = { rows, byKey, details, loadChapter, linkify, esc, codeLabel, toHash, closeDrawer, openDrawer, release: IX.release };
 
   /* ---------- boot ---------- */
   $("rel").textContent = "MMS " + IX.release;

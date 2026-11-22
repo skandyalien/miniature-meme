@@ -28,8 +28,10 @@ def main():
     html = html.replace('<link rel="stylesheet" href="styles.css">', "<style>\n" + read("styles.css") + "</style>")
     html = html.replace('<script src="data/index.js"></script>',
                         "<script>\n" + safe(read("data", "index.js")) + "</script>\n<script>\n" + safe("\n".join(preload)) + "\n</script>")
-    html = html.replace('<script src="app.js"></script>', "<script>\n" + safe(read("app.js")) + "</script>")
-    assert not re.search(r'src="(data/|app\.js)', html)
+    # Inline every other local script (DSM data, app, glass effect); CDN scripts stay as links.
+    html = re.sub(r'<script src="((?!https?:)[^"]+)"></script>',
+                  lambda m: "<script>\n" + safe(read(*m.group(1).split("/"))) + "</script>", html)
+    assert not re.search(r'<script src="(?!https?:)', html)
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
     print(f"wrote {out} ({os.path.getsize(out) / 1e6:.1f} MB, {len(chapters)} chapters embedded)")
