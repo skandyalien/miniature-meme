@@ -1,0 +1,26 @@
+{
+  "name": "brain-pathways-3d",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prebuild": "node scripts/build-meshes.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.2",
+    "isosurface": "^1.0.0",
+    "javascript-obfuscator": "^4.2.2",
+    "vite": "^5.4.11"
+  },
+  "type": "module",
+  "private": true
+}
