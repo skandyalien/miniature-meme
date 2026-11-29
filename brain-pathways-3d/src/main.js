@@ -10,7 +10,9 @@ import { NODES, SYSTEMS } from './data.js';
 import { MNI, EXTRA_NODES, GROUPS, STRUCTURES } from './anatomy.js';
 import { MEDS, TG, ACT, CATS } from './meds.js';
 import { SYSTEMS2, MNI2, NODES2, NODE2ST, TG2, MU_MAP, MEDS2 } from './systems2.js';
-import { mountSynapse } from './synapse.js';
+import { SYSTEMS3, MNI3, NODES3, NODE2ST3, TGADD, SYN3 } from './systems3.js';
+import { SYSTEMS4, MNI4, NODES4, NODE2ST4 } from './systems4.js';
+import { mountSynapse, SYN } from './synapse.js';
 import { makeExam } from './exam.js';
 
 const $ = s => document.querySelector(s);
@@ -28,17 +30,26 @@ const IC = {
 };
 
 /* ---------- data prep ---------- */
-Object.assign(NODES, EXTRA_NODES, NODES2); Object.assign(TG, TG2); TG.MU[1] = MU_MAP; MEDS.push(...MEDS2);
-const MNIALL = { ...MNI, ...MNI2 };
+Object.assign(NODES, EXTRA_NODES, NODES2, NODES3, NODES4); Object.assign(TG, TG2); TG.MU[1] = MU_MAP; MEDS.push(...MEDS2);
+Object.assign(NODE2ST, NODE2ST3, NODE2ST4); Object.assign(SYN, SYN3);
+for (const [c, add] of Object.entries(TGADD)) if (TG[c] && Array.isArray(TG[c][1])) TG[c][1].push(...add);
+const MNIALL = { ...MNI, ...MNI2, ...MNI3, ...MNI4 };
 for (const k in NODES) { NODES[k].p = MNIALL[k]; NODES[k].v = S(MNIALL[k]); }
 const GREY = new THREE.Color('#9aa3b8');
 const soft = (hex, k) => '#' + new THREE.Color(hex).lerp(GREY, k).getHexString();
-const ORDER = ['dopamine', 'acetylcholine', 'serotonin', 'noradrenaline', 'gaba', 'glutamate', 'histamine', 'orexin', 'opioid', 'endocannabinoid', 'oxyvaso', 'glycine', 'hpa'];
+const GRP = [
+  ['nt', 'Neurotransmitters', '#64C8F0', ['dopamine', 'acetylcholine', 'serotonin', 'noradrenaline', 'gaba', 'glutamate', 'histamine', 'orexin', 'glycine', 'oxyvaso', 'hpa']],
+  ['addiction', 'Addiction', '#D1495B', ['addiction', 'alcohol', 'nicotine', 'stimulant', 'opioid', 'sedative', 'endocannabinoid', 'psychedelic']],
+  ['circuits', 'Circuits', '#9D8DF1', ['papez', 'bgloops', 'cstc']]
+];
+const ORDER = GRP.flatMap(g => g[3]);
 const ACC = { dopamine: '#FF5A78', acetylcholine: '#64C8F0', serotonin: '#B27AE8', noradrenaline: '#F5A13D', gaba: '#4C8DF0', glutamate: '#EF6A5E', histamine: '#E9C547', orexin: '#52C27A' };
-const ALLSYS = [...SYSTEMS, ...SYSTEMS2];
+const ALLSYS = [...SYSTEMS, ...SYSTEMS2, ...SYSTEMS3, ...SYSTEMS4];
 const SYSL = ORDER.map(id => { const s = ALLSYS.find(x => x.id === id); s.accent = ACC[id] || s.accent; for (const P of Object.values(s.pathways)) P.col = soft(P.col, .16); return s; });
 const SYS = Object.fromEntries(SYSL.map(s => [s.id, s]));
-const TABS = [...SYSL.map(s => [s.id, s.name, s.accent]), ['exam', 'Exam', '#8E8EF5'], ['medications', 'Medications', '#ffffff'], ['about', 'About', '#ffffff']];
+const GOF = {}; for (const g of GRP) for (const id of g[3]) GOF[id] = g[0];
+const LAST = Object.fromEntries(GRP.map(g => [g[0], g[3][0]]));
+const TABS = [...GRP.map(g => [g[0], g[1], g[2]]), ['exam', 'Exam', '#8E8EF5'], ['medications', 'Medications', '#ffffff'], ['about', 'About', '#ffffff']];
 const CATL = { all: 'All', ap1: 'First-gen antipsychotics', ap2: 'Second-gen antipsychotics', ad: 'Antidepressants', ms: 'Mood stabilisers', ax: 'Anxiolytics & hypnotics', adhd: 'ADHD & wake', dem: 'Dementia', add: 'Addiction', mov: 'Movement & EPS', oth: 'Other' };
 const EX = makeExam({ SYSL, MEDS, TG, ACT, CATL });
 const parseT = s => s.split(',').map(t => { const [c, a] = t.split(':'); return { c, a: a[0], w: a.endsWith('w') }; });
@@ -254,14 +265,26 @@ function computeTargets() {
 }
 
 /* ---------- tabs ---------- */
-tabsEl.insertAdjacentHTML('beforeend', TABS.map(([id, l, c]) => `<button role="tab" data-tab="${id}" style="--c:${c}">${SYS[id] ? '<i></i>' : ''}${l}</button>`).join(''));
+tabsEl.insertAdjacentHTML('beforeend', TABS.map(([id, l, c]) => `<button role="tab" data-tab="${id}" style="--c:${c}">${GOF2(id) ? '<i></i>' : ''}${l}</button>`).join(''));
+const subEl = $('#subtabs');
+function GOF2(id) { return GRP.some(g => g[0] === id); }
+const topOf = t => GOF[t] || t;
+function renderSub() {
+  const g = GRP.find(x => x[0] === topOf(tab));
+  if (!g) { subEl.hidden = true; subEl.innerHTML = ''; return; }
+  subEl.hidden = false;
+  subEl.innerHTML = g[3].map(id => { const y = SYS[id]; return `<button data-sys="${id}" aria-pressed="${id === tab}" style="--c:${y.accent}"><i></i>${y.name}</button>`; }).join('');
+  const a = subEl.querySelector('[aria-pressed=true]');
+  if (a) { const l = a.offsetLeft - subEl.scrollLeft; if (l < 0 || l + a.offsetWidth > subEl.clientWidth) subEl.scrollTo({ left: a.offsetLeft - 30, behavior: RM ? 'auto' : 'smooth' }); }
+}
+subEl.addEventListener('click', e => { const b = e.target.closest('[data-sys]'); if (b) go(b.dataset.sys); });
 function moveInd() {
-  const b = tabsEl.querySelector(`[data-tab="${tab}"]`); if (!b) return;
+  const b = tabsEl.querySelector(`[data-tab="${topOf(tab)}"]`); if (!b) return;
   ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft}px)`;
   tabsEl.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
   const l = b.offsetLeft - tabsEl.scrollLeft; if (l < 0 || l + b.offsetWidth > tabsEl.clientWidth) tabsEl.scrollTo({ left: b.offsetLeft - 40, behavior: RM ? 'auto' : 'smooth' });
 }
-tabsEl.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+tabsEl.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; const t = b.dataset.tab; go(LAST[t] || t); });
 function go(id, keep) {
   const h = id; if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h);
   apply(h, keep);
@@ -269,13 +292,14 @@ function go(id, keep) {
 function apply(h, keep) {
   let t = h, m = null;
   if (h.startsWith('med-')) { t = 'medications'; m = MEDS.find(r => slug(r[0]) === h.slice(4)) || null; }
-  if (!TABS.some(x => x[0] === t)) t = 'dopamine';
+  if (!SYS[t] && !TABS.some(x => x[0] === t)) t = 'dopamine';
   const changed = t !== tab; tab = t;
   if (SYS[t]) { if (changed || sys !== SYS[t]) { sys = SYS[t]; sel = null; selNode = null; state = 'normal'; sub = 'path'; } }
   if (t === 'medications') med = m;
   if (!keep) { goalT = HOME.clone(); goalD = baseD; }
   document.documentElement.style.setProperty('--acc', SYS[t] ? SYS[t].accent : '#0A84FF');
-  computeTargets(); render(changed ? 'in-u' : (m ? 'in-r' : 'in-u')); moveInd();
+  if (SYS[t]) LAST[GOF[t]] = t;
+  computeTargets(); render(changed ? 'in-u' : (m ? 'in-r' : 'in-u')); moveInd(); renderSub();
 }
 addEventListener('hashchange', () => apply(location.hash.slice(1) || 'dopamine'));
 
@@ -294,9 +318,10 @@ const effWord = r => r < .7 ? 'Blocked or reduced' : r < 1 ? 'Partially reduced'
 function sysPage() {
   if (selNode) return nodeView(selNode);
   if (sel) return pathView(sel);
-  const subs = [['path', 'Pathways'], ['syn', 'Synapse'], ['rec', 'Receptors']], si = subs.findIndex(s => s[0] === sub);
-  return `<header class="hero" style="--c:${sys.accent}"><p class="kicker">Neurotransmitter system · ${Object.keys(sys.pathways).length} pathways</p><h1>${sys.name}</h1><p class="lede">${sys.about}</p></header>
-  <div class="seg" role="tablist" style="--i:${si};--n:3"><i></i>${subs.map(([k, l]) => `<button role="tab" data-sub="${k}" aria-selected="${sub === k}">${l}</button>`).join('')}</div>
+  const subs = [['path', 'Pathways'], ...(sys.synapse ? [['syn', 'Synapse']] : []), ...(sys.receptors ? [['rec', sys.recLabel || 'Receptors']] : [])];
+  let si = subs.findIndex(s => s[0] === sub); if (si < 0) { sub = 'path'; si = 0; }
+  return `<header class="hero" style="--c:${sys.accent}"><p class="kicker">${sys.kind || 'Neurotransmitter system'} · ${Object.keys(sys.pathways).length} pathways</p><h1>${sys.name}</h1><p class="lede">${sys.about}</p></header>
+  <div class="seg" role="tablist" style="--i:${si};--n:${subs.length}"><i></i>${subs.map(([k, l]) => `<button role="tab" data-sub="${k}" aria-selected="${sub === k}">${l}</button>`).join('')}</div>
   ${sub === 'path' ? pathList() : sub === 'syn' ? synView() : recView()}`;
 }
 function pathList() {
@@ -312,7 +337,7 @@ const recView = () => `<ul class="list">${sys.receptors.map(r => `<li class="row
 function pathView(id) {
   const P = sys.pathways[id], nt = sys.states[state].n[id], ms = medsFor(sys.id, id);
   return `<button class="back" data-back>${IC.back}${sys.name}</button>
-  <header class="hero" style="--c:${P.col}"><p class="kicker">${sys.name} pathway</p><h1>${P.name}</h1><p class="lede">${P.short}</p></header>
+  <header class="hero" style="--c:${P.col}"><p class="kicker">${sys.name}${sys.kind === 'Named circuit' ? '' : ' pathway'}</p><h1>${P.name}</h1><p class="lede">${P.short}</p></header>
   ${nt ? `<p class="note" style="--c:${P.col}"><b>${sys.states[state].name}.</b> ${nt}</p>` : ''}
   <ul class="cells">${[['Origin', P.from], ['Targets', P.to], ['Function', P.fn], ['Receptors', P.rec], ['Too much signalling', P.up], ['Too little signalling', P.dn], ['Drugs and clinical links', P.rx]].map(([a, b]) => `<li><dt>${a}</dt><dd>${b}</dd></li>`).join('')}</ul>
   ${ms.length ? `<section class="group"><h3>Medications acting here · ${ms.length}</h3><div class="chips">${ms.map(r => `<button class="chip" data-med="${slug(r[0])}"><i class="sw" style="--c:${medEffects(r).out[sys.id][id].col}"></i>${r[0]}</button>`).join('')}</div></section>` : ''}`;
@@ -356,10 +381,10 @@ function medView(r) {
 }
 function aboutPage() {
   const np = ALLP.length, ns = STRUCTURES.length;
-  return `<header class="hero" style="--c:#BF5AF2"><p class="kicker">Version 3.0 · November 2026</p><h1>About</h1><p class="lede">An interactive 3D atlas of the brain's neurotransmitter systems, the structures they connect, and the medications psychiatry uses to change them.</p></header>
+  return `<header class="hero" style="--c:#BF5AF2"><p class="kicker">Version 3.1 · November 2026</p><h1>About</h1><p class="lede">An interactive 3D atlas of the brain's neurotransmitter systems, the addiction and named circuits built on them, and the medications psychiatry uses to change them.</p></header>
   <div class="made"><small>Made by</small><b>SKÆNDY</b></div>
-  <div class="stats"><div><b>${SYSL.length}</b><span>transmitter systems</span></div><div><b>${np}</b><span>pathways</span></div><div><b>${MEDS.length}</b><span>medications</span></div><div><b>${ns}</b><span>brain structures</span></div></div>
-  <div class="card"><h3>How to use</h3><p>Pick a system in the top bar, then a pathway, to see where it runs and what it does. Switch clinical states at the bottom to watch the flow change.</p><p>Tap any structure to fade, hide or isolate it, or open Layers to control every structure at once. Cut-away removes the right hemisphere to reveal the deep nuclei.</p><p>In Medications, search a drug to see exactly which pathways it blocks or boosts. Exam mode turns everything into quizzes and flashcards.</p></div>
+  <div class="stats"><div><b>${SYSL.length}</b><span>systems and circuits</span></div><div><b>${np}</b><span>pathways</span></div><div><b>${MEDS.length}</b><span>medications</span></div><div><b>${ns}</b><span>brain structures</span></div></div>
+  <div class="card"><h3>How to use</h3><p>Pick a group in the top bar — neurotransmitters, addiction or named circuits — then a system in the row beneath it and a pathway in the list. Switch clinical states at the bottom to watch the flow change.</p><p>Tap any structure to fade, hide or isolate it, or open Layers to control every structure at once. Cut-away removes the right hemisphere to reveal the deep nuclei.</p><p>In Medications, search a drug to see exactly which pathways it blocks or boosts. Exam mode turns everything into quizzes and flashcards.</p></div>
   <div class="card"><h3>Please note</h3><p>Nucleus positions are approximate MNI coordinates and pathways are drawn on one side, though all are bilateral. This is a teaching tool, not a substitute for clinical judgement or prescribing information.</p><p>© 2026 SKÆNDY. All rights reserved.</p></div>`;
 }
 function examPage() {

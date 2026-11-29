@@ -2,11 +2,17 @@
 
 By **SKÆNDY**. © 2026 All rights reserved (see `LICENSE`).
 
-An interactive 3D atlas of 13 neurotransmitter and neuroendocrine systems,
-with 165 psychiatric medications mapped to the pathways they act on.
+An interactive 3D atlas of 22 neurotransmitter systems, addiction systems and named
+circuits, with 165 psychiatric medications mapped to the pathways they act on.
 
-- Dopamine, acetylcholine, serotonin, noradrenaline, GABA, glutamate, histamine,
-  orexin, opioid, endocannabinoid, oxytocin & vasopressin, glycine and the HPA axis
+- **Neurotransmitters**: dopamine, acetylcholine, serotonin, noradrenaline, GABA,
+  glutamate, histamine, orexin, glycine, oxytocin & vasopressin and the HPA axis
+- **Addiction**: the three-stage addiction cycle, alcohol, nicotine, stimulants,
+  opioids, sedatives & hypnotics, endocannabinoid and psychedelics & dissociatives
+- **Named circuits**: Papez, Yakovlev, the hippocampal trisynaptic circuit, the fear
+  and septohippocampal circuits, basal ganglia direct / indirect / hyperdirect
+  pathways, the dentato-rubro-thalamic tract, Alexander's five cortico-striato-
+  thalamo-cortical loops and the default mode, salience and executive networks
 - Clinical states (for example Parkinson's disease or opioid withdrawal) show only the
   structures and pathways that are affected
 - An animated synapse view for each system

@@ -6,7 +6,7 @@ const vague = s => /no specific|less well established|not well defined|^—/i.te
 
 export function makeExam({ SYSL, MEDS, TG, ACT, CATL }) {
   const paths = SYSL.flatMap(s => Object.values(s.pathways).map(P => ({ P, s })));
-  const recs = SYSL.flatMap(s => s.receptors.map(r => ({ r, s })));
+  const recs = SYSL.flatMap(s => (s.receptors || []).map(r => ({ r, s })));
   const tlabel = t => `${TG[t.c][0]} ${t.w ? 'weak ' : ''}${ACT[t.a][0]}`;
   const parseT = s => s.split(',').map(t => { const [c, a] = t.split(':'); return { c, a: a[0], w: a.endsWith('w') }; });
   const opts = (correct, pool) => {
